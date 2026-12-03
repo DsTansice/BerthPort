@@ -1,32 +1,41 @@
-# 每次推送或提 PR 时构建桌面端（macOS / Windows / Linux），安装包作为本次运行的 Artifacts 下载
-name: Desktop
+# 推送版本 tag（如 v1.2.0、v1.3.0-beta.1）时构建桌面端（macOS / Windows / Linux）并发布到 GitHub Release。
+# 版本号取自 tag：安装包文件名和应用内显示的版本都与 tag 一致
+name: Desktop Release
 
 on:
   push:
-    branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
-      - "LICENSE"
-      - "deploy/**"
-  pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
-      - "LICENSE"
-      - "deploy/**"
-  workflow_dispatch:
-
-# 同一分支有新提交时取消还在进行的构建
-concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+    tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
+  # 校验 tag 格式并创建草稿 Release，tag 不规范时不构建
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check tag
+        id: version
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag 必须是 vX.Y.Z 或 vX.Y.Z-预发布标识，实际为 $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+
   build:
+    needs: draft
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -38,6 +47,11 @@ jobs:
           # MyGo 不需要 cgo，Windows 和 Linux 在 Ubuntu 上交叉编译
           - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
           - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+    env:
+      # mygo.config.ts 读取它作为应用版本
+      BERTHPORT_VERSION: ${{ needs.draft.outputs.version }}
+      # 设置页「系统信息」显示的版本
+      MYGO_LDFLAGS: -X berthport/internal/api.Version=${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
 
@@ -74,13 +88,29 @@ jobs:
         working-directory: desktop
         run: mygo build -platform "${{ matrix.platform }}"
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: BerthPort-${{ matrix.name }}
-          if-no-files-found: error
-          path: |
-            desktop/build/*/*.dmg
-            desktop/build/*/*-setup-*.exe
-            desktop/build/*/*.deb
-            desktop/build/*/*.rpm
-            desktop/build/*/*.tar.gz
+      # 重新运行时覆盖同名文件
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(desktop/build/*/*.dmg desktop/build/*/*-setup-*.exe desktop/build/*/*.deb desktop/build/*/*.rpm desktop/build/*/*.tar.gz)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::没有找到安装包"
+            exit 1
+          fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+  # 三个平台都上传成功后才正式发布；带预发布标识的 tag 标记为预发布
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--draft=false)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${args[@]}"

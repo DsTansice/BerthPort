@@ -73,6 +73,13 @@ make desktop-build
 
 产物在 `desktop/build/`（macOS 为 `.app` 和 `.dmg`）。开发时用 `make desktop-dev`。
 
+发布新版本时推送 tag，GitHub Actions 会构建三个平台的安装包并发布到 Release，版本号与 tag 一致：
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
 ## 开发
 
 ```bash

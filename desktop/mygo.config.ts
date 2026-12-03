@@ -25,7 +25,8 @@ const frontendPort = process.env.FRONTEND_PORT || fileConfig.FRONTEND_PORT || "5
 export default {
   name: "BerthPort",
   identifier: "com.berthport.desktop",
-  version: "0.1.0",
+  // 发布时由 CI 按 git tag 传入（v1.2.0 → 1.2.0），本地构建使用默认值
+  version: process.env.BERTHPORT_VERSION || "0.1.0",
   // mygo dev：启动前端开发服务器，窗口加载它（/api 由 Vite 转发到桌面端进程内的后端）
   devUrl: `http://127.0.0.1:${frontendPort}`,
   devCommand: "pnpm --dir ../frontend exec vite --host 127.0.0.1",
