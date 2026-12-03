@@ -20,11 +20,20 @@ type Server struct {
 	cfg *config.Config
 	db  *gorm.DB
 	svc *service.Service
+	// desktop 非空表示运行在桌面端
+	desktop Desktop
 }
 
-// NewRouter 构建路由。webFS 为前端构建产物，为 nil 时不提供前端页面（开发模式由 Vite 提供）
-func NewRouter(cfg *config.Config, db *gorm.DB, svc *service.Service, webFS fs.FS) *gin.Engine {
-	s := &Server{cfg: cfg, db: db, svc: svc}
+// Desktop 桌面端提供的系统集成能力；网页版为 nil
+type Desktop interface {
+	OpenAtLogin() bool
+	SetOpenAtLogin(open bool) error
+}
+
+// NewRouter 构建路由。webFS 为前端构建产物，为 nil 时不提供前端页面（开发模式由 Vite 提供）；
+// desktop 非空时为桌面端：跳过管理员登录，并注册桌面端接口
+func NewRouter(cfg *config.Config, db *gorm.DB, svc *service.Service, webFS fs.FS, desktop Desktop) *gin.Engine {
+	s := &Server{cfg: cfg, db: db, svc: svc, desktop: desktop}
 
 	// 未显式指定 GIN_MODE 时使用 release，开发时由 Makefile 设置为 debug
 	if os.Getenv("GIN_MODE") == "" {
@@ -43,6 +52,9 @@ func NewRouter(cfg *config.Config, db *gorm.DB, svc *service.Service, webFS fs.F
 	s.registerTagsAndGroups(v1)
 	s.registerImportAndSubscriptions(v1)
 	s.registerPortsAndCore(v1)
+	if desktop != nil {
+		s.registerDesktop(v1)
+	}
 
 	r.NoRoute(noRoute(webFS))
 	return r

@@ -1,13 +1,12 @@
 package api
 
 import (
-	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
-	"github.com/coder/websocket"
-	"github.com/coder/websocket/wsjson"
 	"github.com/gin-gonic/gin"
 
 	"berthport/internal/core"
@@ -36,7 +35,7 @@ func (s *Server) registerPortsAndCore(r *gin.RouterGroup) {
 	r.GET("/core/singbox/check", s.singBoxCheck)
 	r.GET("/core/logs", s.coreLogs)
 
-	r.GET("/ws", s.websocket)
+	r.GET("/events", s.events)
 }
 
 func (s *Server) listPorts(c *gin.Context) {
@@ -215,40 +214,52 @@ func (s *Server) coreLogs(c *gin.Context) {
 	OK(c, s.svc.CoreManager().RecentLogs())
 }
 
-// websocket 推送内核日志和状态。连接建立后先发送当前状态
-func (s *Server) websocket(c *gin.Context) {
-	conn, err := websocket.Accept(c.Writer, c.Request, nil)
-	if err != nil {
-		return
-	}
-	defer conn.CloseNow()
+// eventsHeartbeat 心跳间隔：让代理和客户端知道连接仍然存活
+const eventsHeartbeat = 20 * time.Second
 
-	ctx := conn.CloseRead(c.Request.Context())
+// events 以 SSE 格式（text/event-stream）流式推送内核状态和日志，连接建立后先发送当前状态。
+// 网页版通过 HTTP、桌面端通过 mygo:// 协议读取；客户端断开后结束
+func (s *Server) events(c *gin.Context) {
+	h := c.Writer.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	// 关闭 Nginx 等反向代理的响应缓冲，否则事件会攒批到达
+	h.Set("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
+
 	events, cancel := s.svc.CoreManager().Subscribe()
 	defer cancel()
 
-	send := func(ev core.Event) error {
-		wctx, wcancel := context.WithTimeout(ctx, 5*time.Second)
-		defer wcancel()
-		return wsjson.Write(wctx, conn, ev)
+	send := func(ev core.Event) bool {
+		b, err := json.Marshal(ev)
+		if err != nil {
+			return true
+		}
+		if _, err := fmt.Fprintf(c.Writer, "data: %s\n\n", b); err != nil {
+			return false
+		}
+		c.Writer.Flush()
+		return true
 	}
-	if send(core.Event{Type: core.EventStatus, Data: s.svc.CoreManager().Status()}) != nil {
+	if !send(core.Event{Type: core.EventStatus, Data: s.svc.CoreManager().Status()}) {
 		return
 	}
 
-	ping := time.NewTicker(30 * time.Second)
-	defer ping.Stop()
+	ctx := c.Request.Context()
+	heartbeat := time.NewTicker(eventsHeartbeat)
+	defer heartbeat.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			conn.Close(websocket.StatusNormalClosure, "")
 			return
-		case <-ping.C:
-			if conn.Ping(ctx) != nil {
+		case <-heartbeat.C:
+			// 以冒号开头的行是 SSE 注释，客户端忽略
+			if _, err := fmt.Fprint(c.Writer, ": ping\n\n"); err != nil {
 				return
 			}
+			c.Writer.Flush()
 		case ev, ok := <-events:
-			if !ok || send(ev) != nil {
+			if !ok || !send(ev) {
 				return
 			}
 		}

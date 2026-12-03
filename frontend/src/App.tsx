@@ -86,7 +86,7 @@ export default function App() {
       <ThemeSync />
       <Routes>
         <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route element={<AppLayout passwordEnabled={s.password_enabled} />}>
+        <Route element={<AppLayout passwordEnabled={s.password_enabled && !s.desktop} />}>
           <Route index element={<DashboardPage />} />
           <Route path="ports" element={<PortsPage />} />
           <Route path="nodes" element={<NodesPage />} />

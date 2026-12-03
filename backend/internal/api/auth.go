@@ -27,6 +27,11 @@ func (s *Server) authMiddleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
+		// 桌面端只有本机窗口能访问（正式版不监听端口），不需要登录
+		if s.desktop != nil {
+			c.Next()
+			return
+		}
 		if !s.svc.PasswordEnabled() {
 			if s.cfg.IsLocalOnly() {
 				c.Next()
@@ -45,6 +50,16 @@ func (s *Server) authMiddleware() gin.HandlerFunc {
 
 func (s *Server) authStatus(c *gin.Context) {
 	enabled := s.svc.PasswordEnabled()
+	if s.desktop != nil {
+		OK(c, gin.H{
+			"password_enabled": enabled,
+			"logged_in":        true,
+			"local_only":       true,
+			"setup_required":   false,
+			"desktop":          true,
+		})
+		return
+	}
 	loggedIn := !enabled && s.cfg.IsLocalOnly()
 	if enabled {
 		if token, err := c.Cookie(sessionCookie); err == nil {
@@ -56,6 +71,7 @@ func (s *Server) authStatus(c *gin.Context) {
 		"logged_in":        loggedIn,
 		"local_only":       s.cfg.IsLocalOnly(),
 		"setup_required":   !enabled && !s.cfg.IsLocalOnly(),
+		"desktop":          false,
 	})
 }
 

@@ -27,9 +27,35 @@ func LoadConfig(path string) (*Config, error) {
 	return config.Load(path)
 }
 
-// Run 启动服务并阻塞到 ctx 取消或服务出错；开始监听后以实际地址（host:port）调用 onReady。
+// Desktop 桌面端提供的系统集成能力（开机自启等）
+type Desktop interface {
+	OpenAtLogin() bool
+	SetOpenAtLogin(open bool) error
+}
+
+// Options 启动选项
+type Options struct {
+	// Listen 是否监听 cfg.Addr()。为 false 时不开任何管理端口，
+	// 处理器通过 OnReady 交给调用方（桌面端挂到 mygo:// 协议上）
+	Listen bool
+	// Desktop 非空表示运行在桌面端：跳过管理员登录，并提供开机自启等接口
+	Desktop Desktop
+	// OnReady 服务就绪后调用；addr 为实际监听地址（host:port），不监听时为空
+	OnReady func(addr string, handler http.Handler)
+}
+
+// Run 启动服务并监听 cfg.Addr()，阻塞到 ctx 取消或服务出错；开始监听后以实际地址调用 onReady。
 // cfg.Port 为 0 时使用系统分配的空闲端口
 func Run(ctx context.Context, cfg *Config, onReady func(addr string)) error {
+	opts := Options{Listen: true}
+	if onReady != nil {
+		opts.OnReady = func(addr string, _ http.Handler) { onReady(addr) }
+	}
+	return RunWith(ctx, cfg, opts)
+}
+
+// RunWith 按 opts 启动服务，阻塞到 ctx 取消或服务出错
+func RunWith(ctx context.Context, cfg *Config, opts Options) error {
 	if cfg.File != "" {
 		slog.Info("config loaded", "file", cfg.File)
 	}
@@ -53,16 +79,19 @@ func Run(ctx context.Context, cfg *Config, onReady func(addr string)) error {
 	}
 
 	// 先监听，端口为 0 时才能知道实际端口并在分配节点端口时避开
-	ln, err := net.Listen("tcp", cfg.Addr())
-	if err != nil {
-		return err
+	var ln net.Listener
+	if opts.Listen {
+		if ln, err = net.Listen("tcp", cfg.Addr()); err != nil {
+			return err
+		}
+		defer ln.Close()
+		cfg.Port = ln.Addr().(*net.TCPAddr).Port
 	}
-	defer ln.Close()
-	addr := ln.Addr().(*net.TCPAddr)
-	cfg.Port = addr.Port
 
 	svc := service.New(db)
-	svc.ReservePorts(cfg.Port)
+	if ln != nil {
+		svc.ReservePorts(cfg.Port)
+	}
 	if o := cfg.SettingOverrides(); len(o) > 0 {
 		if err := svc.UpdateSettings(o); err != nil {
 			return fmt.Errorf("apply settings from config: %w", err)
@@ -112,21 +141,28 @@ func Run(ctx context.Context, cfg *Config, onReady func(addr string)) error {
 
 	go svc.RunScheduler(ctx)
 
-	srv := &http.Server{
-		Handler:           api.NewRouter(cfg, db, svc, webFS),
-		ReadHeaderTimeout: 10 * time.Second,
+	var desktop api.Desktop
+	if opts.Desktop != nil {
+		desktop = opts.Desktop
 	}
+	handler := api.NewRouter(cfg, db, svc, webFS, desktop)
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 
 	errCh := make(chan error, 1)
-	go func() {
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-	}()
-	listenAddr := cfg.Addr()
-	slog.Info("berthport listening", "addr", "http://"+listenAddr, "version", api.Version)
-	if onReady != nil {
-		onReady(listenAddr)
+	listenAddr := ""
+	if ln != nil {
+		go func() {
+			if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- err
+			}
+		}()
+		listenAddr = cfg.Addr()
+		slog.Info("berthport listening", "addr", "http://"+listenAddr, "version", api.Version)
+	} else {
+		slog.Info("berthport ready without admin port", "version", api.Version)
+	}
+	if opts.OnReady != nil {
+		opts.OnReady(listenAddr, handler)
 	}
 
 	select {
@@ -138,7 +174,9 @@ func Run(ctx context.Context, cfg *Config, onReady func(addr string)) error {
 	slog.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err = srv.Shutdown(shutdownCtx)
+	if ln != nil {
+		err = srv.Shutdown(shutdownCtx)
+	}
 	// 等待内核停止（sing-box 子进程需要退出）
 	select {
 	case <-coreDone:

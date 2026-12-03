@@ -15,7 +15,7 @@
 - **分享与导出**：复制原始链接、二维码分享，导出为分享链接 / base64 / Clash YAML
 - **管理界面**：实时内核状态和日志、节点测速、42 套 [tweakcn](https://tweakcn.com) 主题、亮色 / 暗色模式
 - **数据库**：SQLite（默认）、PostgreSQL、MySQL
-- **桌面端**：基于 MyGo 的桌面应用（macOS / Windows / Linux），关闭窗口后缩到托盘继续提供代理端口
+- **桌面端**：基于 MyGo 的桌面应用（macOS / Windows / Linux），不开管理端口、无需登录，关闭窗口后缩到托盘继续提供代理端口，支持开机自启
 
 ## 快速开始
 

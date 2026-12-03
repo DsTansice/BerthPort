@@ -311,6 +311,12 @@ export interface AuthStatus {
   logged_in: boolean
   local_only: boolean
   setup_required: boolean
+  // 运行在桌面端：无需登录，可设置开机自启
+  desktop: boolean
+}
+
+export interface DesktopInfo {
+  open_at_login: boolean
 }
 
 export interface SystemInfo {

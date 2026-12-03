@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { createLogger, defineConfig } from 'vite'
+import { defineConfig } from 'vite'
 
 // 读取项目根目录的 .env（KEY=VALUE），与后端、Makefile 共用
 function readConfigFile(file: string): Record<string, string> {
@@ -28,19 +28,7 @@ const setting = (key: string, def: number) => Number(process.env[key] || fileCon
 const frontendPort = setting('FRONTEND_PORT', 5173)
 const backendPort = setting('BERTHPORT_PORT', 8686)
 
-// 刷新或关闭页面时浏览器直接断开 WebSocket，Vite 转发后端的关闭帧会报 EPIPE / ECONNRESET。
-// 属于正常断开，Vite 无法关闭这类日志，这里过滤掉，其他错误照常输出
-const logger = createLogger()
-const logError = logger.error.bind(logger)
-const DISCONNECT_CODES = new Set(['EPIPE', 'ECONNRESET'])
-logger.error = (msg, options) => {
-  const code = (options?.error as NodeJS.ErrnoException | undefined)?.code
-  if (msg.includes('ws proxy') && code && DISCONNECT_CODES.has(code)) return
-  logError(msg, options)
-}
-
 export default defineConfig({
-  customLogger: logger,
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
@@ -51,7 +39,7 @@ export default defineConfig({
     port: frontendPort,
     strictPort: true,
     proxy: {
-      '/api': { target: `http://127.0.0.1:${backendPort}`, ws: true },
+      '/api': { target: `http://127.0.0.1:${backendPort}` },
     },
   },
 })

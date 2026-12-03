@@ -25,6 +25,7 @@ import type {
   SubscriptionInput,
   SystemInfo,
   Tag,
+  DesktopInfo,
 } from '@/types/api'
 
 // 后端统一响应格式，见 docs/架构说明.md 5.1
@@ -95,6 +96,12 @@ export const api = {
     logout: () => send<null>('POST', '/auth/logout'),
     setPassword: (old_password: string, new_password: string) =>
       send<null>('PUT', '/auth/password', { old_password, new_password }),
+  },
+
+  // 仅桌面端提供
+  desktop: {
+    get: () => get<DesktopInfo>('/desktop'),
+    setOpenAtLogin: (enabled: boolean) => send<DesktopInfo>('PUT', '/desktop/open-at-login', { enabled }),
   },
 
   nodes: {

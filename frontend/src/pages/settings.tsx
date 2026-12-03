@@ -260,9 +260,37 @@ function PasswordSection() {
   )
 }
 
+// 桌面端：开机自动启动（与托盘菜单同步）
+function DesktopSection() {
+  const qc = useQueryClient()
+  const info = useQuery({ queryKey: ['desktop'], queryFn: api.desktop.get })
+  const toggle = useMutation({
+    mutationFn: api.desktop.setOpenAtLogin,
+    onSuccess: (data) => {
+      qc.setQueryData(['desktop'], data)
+      toast.success(data.open_at_login ? '已开启开机自动启动' : '已关闭开机自动启动')
+    },
+    onError: toastError,
+  })
+  return (
+    <Section title="桌面端" description="开机自动启动时只在托盘运行，不弹出窗口，代理端口照常可用">
+      <label className="flex items-center gap-2 text-sm">
+        <Switch
+          checked={info.data?.open_at_login ?? false}
+          disabled={info.isPending || toggle.isPending}
+          onCheckedChange={(enabled) => toggle.mutate(enabled)}
+        />
+        开机自动启动
+      </label>
+    </Section>
+  )
+}
+
 export default function SettingsPage() {
   // 设置加载后再渲染表单，保证初始值正确
   const { data: settings } = useSettings()
+  const auth = useQuery({ queryKey: ['auth'], queryFn: api.auth.status })
+  const desktop = auth.data?.desktop
 
   return (
     <>
@@ -274,7 +302,8 @@ export default function SettingsPage() {
             <ThemeList columns={2} className="max-h-96" />
             <ThemeModeButtons />
           </Section>
-          <PasswordSection />
+          {/* 桌面端只能从本机窗口访问，不需要管理员密码 */}
+          {desktop ? <DesktopSection /> : auth.data && <PasswordSection />}
         </div>
         <div className="space-y-4">{settings && <GeneralSection settings={settings} />}</div>
       </div>

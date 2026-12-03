@@ -19,7 +19,7 @@ type Loader func(caps Capabilities) (snap *Snapshot, pre map[uint]PortState, err
 // Factory 创建指定类型的内核
 type Factory func(kind Kind) (Core, error)
 
-// 事件类型（WebSocket 推送）
+// 事件类型（通过 /api/v1/events 推送）
 const (
 	EventLog    = "core.log"
 	EventStatus = "core.status"
