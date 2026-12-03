@@ -1,0 +1,20 @@
+.DS_Store
+.env
+.idea/
+.vscode/
+
+# 运行时数据
+data/
+backend/data/
+
+# 构建产物
+bin/
+frontend/dist/
+backend/internal/web/dist/*
+!backend/internal/web/dist/.gitkeep
+
+# 依赖
+frontend/node_modules/
+
+# docker compose 部署配置（含密码）
+deploy/.env

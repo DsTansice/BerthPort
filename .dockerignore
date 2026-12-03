@@ -1,0 +1,16 @@
+# 构建上下文为项目根目录（见 deploy/Dockerfile），排除依赖、构建产物和运行时数据
+.git
+.idea
+.vscode
+.DS_Store
+.env
+bin/
+data/
+backend/data/
+deploy/data/
+deploy/.env
+frontend/node_modules/
+frontend/dist/
+backend/internal/web/dist/*
+!backend/internal/web/dist/.gitkeep
+docs/

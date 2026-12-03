@@ -1,0 +1,41 @@
+# BerthPort docker compose 部署
+# 用法（在 deploy 目录下）：
+#   cp .env.example .env
+#   docker compose up -d --build
+# 变量说明见 .env.example
+
+name: berthport
+
+services:
+  berthport:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        VERSION: ${BERTHPORT_VERSION:-dev}
+    image: berthport:${BERTHPORT_VERSION:-dev}
+    container_name: berthport
+    restart: unless-stopped
+    ports:
+      # 管理后台：宿主机端口 -> 容器内 8686
+      - "${BERTHPORT_ADMIN_BIND:-0.0.0.0}:${BERTHPORT_ADMIN_PORT:-8686}:8686"
+      # 节点代理端口段：宿主机与容器内保持同一段，应用只会在这一段内分配端口
+      - "${BERTHPORT_PROXY_BIND:-0.0.0.0}:${BERTHPORT_PORT_RANGE_START:-20000}-${BERTHPORT_PORT_RANGE_END:-20099}:${BERTHPORT_PORT_RANGE_START:-20000}-${BERTHPORT_PORT_RANGE_END:-20099}"
+    environment:
+      BERTHPORT_HOST: 0.0.0.0
+      BERTHPORT_PORT: 8686
+      BERTHPORT_DATA_DIR: /data
+      # 管理后台对外开放，必须设置管理员密码
+      BERTHPORT_ADMIN_PASSWORD: ${BERTHPORT_ADMIN_PASSWORD:?请在 deploy/.env 中设置 BERTHPORT_ADMIN_PASSWORD}
+      # 容器内节点端口必须监听 0.0.0.0 才能被端口映射访问；端口范围与上面的映射一致
+      BERTHPORT_PORT_RANGE: ${BERTHPORT_PORT_RANGE_START:-20000}-${BERTHPORT_PORT_RANGE_END:-20099}
+      BERTHPORT_PORT_LISTEN_LAN: "true"
+      BERTHPORT_PORT_REQUIRE_AUTH: ${BERTHPORT_PORT_REQUIRE_AUTH:-true}
+      BERTHPORT_DB_TYPE: ${BERTHPORT_DB_TYPE:-sqlite}
+      BERTHPORT_DB_DSN: ${BERTHPORT_DB_DSN:-}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - berthport-data:/data
+
+volumes:
+  berthport-data:
