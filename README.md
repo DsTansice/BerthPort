@@ -1,0 +1,101 @@
+# 泊口 · BerthPort
+
+把代理节点“停泊”到本地端口：导入各种格式的代理节点，按节点或分组映射成本地 HTTP + SOCKS5 混合端口，其他程序填一个 `127.0.0.1:端口` 就能用。
+
+单个可执行文件，内置 mihomo 内核和 Web 管理界面，开箱即用。
+
+## 功能
+
+- **导入节点**：分享链接、Clash / mihomo YAML、sing-box JSON，以及（多层）base64 订阅内容；按配置指纹自动去重
+- **11 种协议**：Shadowsocks、ShadowsocksR、VMess、VLESS、Trojan、Hysteria、Hysteria2、TUIC、AnyTLS、SOCKS5、HTTP
+- **订阅**：定时自动更新，新节点自动打上订阅标签
+- **标签与分组**：节点可打多个标签；分组支持手动选择、自动测速、故障转移、负载均衡，可按标签 / 订阅 / 名称规则自动收集节点
+- **端口映射**：节点或分组 → 本地混合端口（HTTP + SOCKS5），端口随机或手动指定；可选开放到局域网并设置用户名密码
+- **双内核**：默认内置 mihomo，配置变更热重载；可切换为外部 sing-box
+- **分享与导出**：复制原始链接、二维码分享，导出为分享链接 / base64 / Clash YAML
+- **管理界面**：实时内核状态和日志、节点测速、42 套 [tweakcn](https://tweakcn.com) 主题、亮色 / 暗色模式
+- **数据库**：SQLite（默认）、PostgreSQL、MySQL
+
+## 快速开始
+
+### Docker Compose
+
+```bash
+cd deploy
+cp .env.example .env
+# 编辑 .env，至少设置 BERTHPORT_ADMIN_PASSWORD
+docker compose up -d --build
+```
+
+打开 `http://<服务器地址>:8686`，用设置的密码登录。节点代理端口默认使用 20000-20099 段，可在 `deploy/.env` 中修改。
+
+### 直接运行
+
+需要 Go 1.26+、Node.js 24+、pnpm 10+。
+
+```bash
+make install
+make build
+./bin/berthport
+```
+
+打开 `http://127.0.0.1:8686`。数据默认保存在当前目录的 `data/` 下。
+
+## 配置
+
+在项目根目录（或可执行文件旁）创建 `.env`，模板见 [`.env.example`](.env.example)：
+
+```bash
+cp .env.example .env
+```
+
+| 配置项 | 默认值 | 说明 |
+|--------|--------|------|
+| `BERTHPORT_HOST` | `127.0.0.1` | 管理后台监听地址，改为 `0.0.0.0` 时必须设置管理员密码 |
+| `BERTHPORT_PORT` | `8686` | 管理后台端口 |
+| `FRONTEND_PORT` | `5173` | 开发时前端服务器端口 |
+| `BERTHPORT_DATA_DIR` | `./data` | 数据目录 |
+| `BERTHPORT_DB_TYPE` | `sqlite` | `sqlite` / `postgres` / `mysql` |
+| `BERTHPORT_DB_DSN` | `<数据目录>/berthport.db` | 数据库连接串 |
+| `BERTHPORT_ADMIN_PASSWORD` | 无 | 首次启动时设置管理员密码 |
+
+优先级：环境变量 > `.env` > 默认值。也可以用 `./bin/berthport -config /path/to/xxx.env` 指定配置文件。完整配置项见 [功能说明](docs/功能说明.md)。
+
+## 开发
+
+```bash
+# 安装前后端依赖
+make install
+# 同时启动后端和前端开发服务器，Ctrl+C 一起退出
+make dev
+# 运行后端测试
+make test
+# 构建包含前端页面的单个可执行文件 bin/berthport
+make build
+```
+
+`make dev` 后打开 `http://127.0.0.1:5173`。后端首次编译（含 mihomo 内核）需要 1~3 分钟，期间页面会显示等待并自动重试。
+
+| 目录 | 内容 |
+|------|------|
+| `backend/` | Go 后端：Gin + GORM，`internal/parser` 节点解析、`internal/core` 内核管理、`internal/service` 业务逻辑 |
+| `frontend/` | React 19 + Vite + TypeScript + Tailwind CSS + shadcn/ui |
+| `deploy/` | Dockerfile 与 docker compose 部署文件 |
+| `docs/` | 架构说明、功能说明、需求文档 |
+
+## 文档
+
+- [功能说明](docs/功能说明.md)：已实现的功能、接口、配置项、部署说明
+- [架构说明](docs/架构说明.md)：技术栈、核心设计、数据库与 API 设计
+- [产品需求文档](docs/产品需求文档-PRD.md)
+
+## 致谢
+
+- [mihomo](https://github.com/MetaCubeX/mihomo)：内置代理内核（GPL-3.0）
+- [sing-box](https://github.com/SagerNet/sing-box)：可选外部内核
+- [tweakcn](https://github.com/jnsahaj/tweakcn)：界面主题预设（Apache-2.0）
+- [shadcn/ui](https://ui.shadcn.com)：界面组件
+
+## 许可证
+
+[GPL-3.0](LICENSE)
