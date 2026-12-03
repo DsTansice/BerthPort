@@ -1,0 +1,86 @@
+# 每次推送或提 PR 时构建桌面端（macOS / Windows / Linux），安装包作为本次运行的 Artifacts 下载
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "LICENSE"
+      - "deploy/**"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "LICENSE"
+      - "deploy/**"
+  workflow_dispatch:
+
+# 同一分支有新提交时取消还在进行的构建
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS 的 .app 和 .dmg 必须在 macOS 上打包
+          - { name: macOS, os: macos-latest, platform: "darwin/arm64,darwin/amd64" }
+          # MyGo 不需要 cgo，Windows 和 Linux 在 Ubuntu 上交叉编译
+          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
+          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            desktop/go.sum
+
+      # Node 用于构建前端，也用于执行 mygo.config.ts
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install frontend dependencies
+        run: |
+          npm install -g pnpm@10
+          pnpm --dir frontend install --frozen-lockfile
+
+      # 安装与 desktop/go.mod 中 MyGo 版本一致的 CLI
+      - name: Install mygo CLI
+        working-directory: desktop
+        run: |
+          version=$(go list -m -f '{{.Version}}' github.com/egoist/mygo)
+          go install "github.com/egoist/mygo/cmd/mygo@${version}"
+
+      # Windows 安装包由 NSIS 生成，没有 NSIS 时 mygo 会跳过安装包
+      - name: Install NSIS
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - name: Build
+        working-directory: desktop
+        run: mygo build -platform "${{ matrix.platform }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BerthPort-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            desktop/build/*/*.dmg
+            desktop/build/*/*-setup-*.exe
+            desktop/build/*/*.deb
+            desktop/build/*/*.rpm
+            desktop/build/*/*.tar.gz
