@@ -1,8 +1,23 @@
+<div align="center">
+
+<img src="desktop/icons/app.svg" width="96" alt="泊口 BerthPort">
+
 # 泊口 · BerthPort
 
-把代理节点“停泊”到本地端口：导入各种格式的代理节点，按节点或分组映射成本地 HTTP + SOCKS5 混合端口，其他程序填一个 `127.0.0.1:端口` 就能用。
+把代理节点“停泊”到本地端口
 
-单个可执行文件，内置 mihomo 内核和 Web 管理界面，开箱即用。
+[![Release](https://img.shields.io/github/v/release/mir-xiong/BerthPort?include_prereleases&label=release)](https://github.com/mir-xiong/BerthPort/releases)
+[![License](https://img.shields.io/github/license/mir-xiong/BerthPort)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![mihomo](https://img.shields.io/badge/core-mihomo-7c3aed)](https://github.com/MetaCubeX/mihomo)
+
+</div>
+
+导入各种格式的代理节点，按节点或分组映射成本地 HTTP + SOCKS5 混合端口，其他程序填一个 `127.0.0.1:端口` 就能用。
+
+单个可执行文件，内置 mihomo 内核和 Web 管理界面，开箱即用；也提供 macOS / Windows / Linux 桌面应用。
+
+![端口管理](docs/images/ports.webp)
 
 ## 功能
 
@@ -16,6 +31,42 @@
 - **管理界面**：实时内核状态和日志、节点测速、42 套 [tweakcn](https://tweakcn.com) 主题、亮色 / 暗色模式
 - **数据库**：SQLite（默认）、PostgreSQL、MySQL
 - **桌面端**：基于 MyGo 的桌面应用（macOS / Windows / Linux），不开管理端口、无需登录，关闭窗口后缩到托盘继续提供代理端口，支持开机自启
+
+## 界面预览
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/nodes.webp" alt="节点列表"><p align="center">节点：协议、标签、延迟一目了然</p></td>
+    <td width="50%"><img src="docs/images/import.webp" alt="导入节点"><p align="center">导入：自动识别格式，预览并标出重复节点</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/groups.webp" alt="分组"><p align="center">分组：自动测速、故障转移、负载均衡、手动选择</p></td>
+    <td width="50%"><img src="docs/images/logs-dark.webp" alt="实时日志"><p align="center">日志：内核日志实时推送，按级别和关键字过滤</p></td>
+  </tr>
+</table>
+
+**42 套主题，亮色 / 暗色随心切换**
+
+![主题](docs/images/themes.webp)
+
+<details>
+<summary>设置页（暗色）</summary>
+
+![设置](docs/images/settings-dark.webp)
+
+</details>
+
+## 下载
+
+桌面端安装包在 [Releases](https://github.com/mir-xiong/BerthPort/releases) 下载：
+
+| 系统 | 安装包 | 运行要求 |
+|------|--------|----------|
+| macOS | `.dmg`（Apple 芯片 / Intel） | macOS 12+ |
+| Windows | `*-setup-*.exe`（x64 / arm64） | Windows 10/11，需 WebView2 Runtime |
+| Linux | `.deb` / `.rpm` / `.tar.gz`（x64 / arm64） | WebKitGTK 4.1，托盘需 `libayatana-appindicator3` |
+
+> 安装包暂未签名：macOS 首次打开请右键 → 打开；Windows 出现 SmartScreen 提示时选择“仍要运行”。
 
 ## 快速开始
 
@@ -101,7 +152,7 @@ make build
 | `frontend/` | React 19 + Vite + TypeScript + Tailwind CSS + shadcn/ui |
 | `deploy/` | Dockerfile 与 docker compose 部署文件 |
 | `desktop/` | MyGo 桌面端，进程内启动 `backend/app` |
-| `docs/` | 架构说明、功能说明、需求文档 |
+| `docs/` | 架构说明、功能说明、需求文档、截图（`images/`） |
 
 ## 文档
 
