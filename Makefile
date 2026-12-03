@@ -24,7 +24,9 @@ FRONTEND_DIR := frontend
 EMBED_DIR := $(BACKEND_DIR)/internal/web/dist
 BIN := bin/berthport
 
-.PHONY: help install dev backend frontend build build-frontend test clean
+DESKTOP_DIR := desktop
+
+.PHONY: help install dev backend frontend build build-frontend test clean desktop-dev desktop-build
 
 help:
 	@echo "make install   安装前后端依赖"
@@ -34,6 +36,8 @@ help:
 	@echo "make build     构建包含前端的单个可执行文件 $(BIN)"
 	@echo "make test      运行后端测试"
 	@echo "make clean     清理构建产物"
+	@echo "make desktop-dev    开发桌面端（MyGo，窗口加载前端开发服务器）"
+	@echo "make desktop-build  构建桌面端安装包，输出到 $(DESKTOP_DIR)/build"
 	@echo ""
 	@echo "配置：cp .env.example .env 后修改端口等，命令行参数优先"
 
@@ -69,9 +73,17 @@ build: build-frontend
 		-o ../$(BIN) ./cmd/berthport
 	@echo "built $(BIN)"
 
+# 桌面端需要 Go 1.27+ 和 mygo 命令（go install github.com/egoist/mygo/cmd/mygo@latest）
+# 开发时与 make dev 共用端口和数据目录，二者不能同时运行
+desktop-dev:
+	cd $(DESKTOP_DIR) && $(if $(wildcard $(CONFIG_FILE)),,BERTHPORT_CONFIG=) mygo dev
+
+desktop-build:
+	cd $(DESKTOP_DIR) && mygo build
+
 test:
 	cd $(BACKEND_DIR) && go test ./...
 
 clean:
-	rm -rf bin $(FRONTEND_DIR)/dist
+	rm -rf bin $(FRONTEND_DIR)/dist $(DESKTOP_DIR)/build
 	find $(EMBED_DIR) -mindepth 1 ! -name .gitkeep -exec rm -rf {} +

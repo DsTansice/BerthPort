@@ -19,14 +19,17 @@ import (
 	"berthport/internal/web"
 )
 
+// Config 启动配置（字段说明见 internal/config）
+type Config = config.Config
+
 // LoadConfig 加载配置，规则见 config.Load；调用方可在 Run 之前修改返回值的字段
-func LoadConfig(path string) (*config.Config, error) {
+func LoadConfig(path string) (*Config, error) {
 	return config.Load(path)
 }
 
 // Run 启动服务并阻塞到 ctx 取消或服务出错；开始监听后以实际地址（host:port）调用 onReady。
 // cfg.Port 为 0 时使用系统分配的空闲端口
-func Run(ctx context.Context, cfg *config.Config, onReady func(addr string)) error {
+func Run(ctx context.Context, cfg *Config, onReady func(addr string)) error {
 	if cfg.File != "" {
 		slog.Info("config loaded", "file", cfg.File)
 	}

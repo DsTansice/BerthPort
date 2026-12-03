@@ -15,6 +15,7 @@
 - **分享与导出**：复制原始链接、二维码分享，导出为分享链接 / base64 / Clash YAML
 - **管理界面**：实时内核状态和日志、节点测速、42 套 [tweakcn](https://tweakcn.com) 主题、亮色 / 暗色模式
 - **数据库**：SQLite（默认）、PostgreSQL、MySQL
+- **桌面端**：基于 MyGo 的桌面应用（macOS / Windows / Linux），关闭窗口后缩到托盘继续提供代理端口
 
 ## 快速开始
 
@@ -61,6 +62,17 @@ cp .env.example .env
 
 优先级：环境变量 > `.env` > 默认值。也可以用 `./bin/berthport -config /path/to/xxx.env` 指定配置文件。完整配置项见 [功能说明](docs/功能说明.md)。
 
+### 桌面端
+
+需要 Go 1.27+、Node.js + pnpm，以及 MyGo 命令行工具：
+
+```bash
+go install github.com/egoist/mygo/cmd/mygo@latest
+make desktop-build
+```
+
+产物在 `desktop/build/`（macOS 为 `.app` 和 `.dmg`）。开发时用 `make desktop-dev`。
+
 ## 开发
 
 ```bash
@@ -81,6 +93,7 @@ make build
 | `backend/` | Go 后端：Gin + GORM，`internal/parser` 节点解析、`internal/core` 内核管理、`internal/service` 业务逻辑 |
 | `frontend/` | React 19 + Vite + TypeScript + Tailwind CSS + shadcn/ui |
 | `deploy/` | Dockerfile 与 docker compose 部署文件 |
+| `desktop/` | MyGo 桌面端，进程内启动 `backend/app` |
 | `docs/` | 架构说明、功能说明、需求文档 |
 
 ## 文档
@@ -94,6 +107,7 @@ make build
 - [mihomo](https://github.com/MetaCubeX/mihomo)：内置代理内核（GPL-3.0）
 - [sing-box](https://github.com/SagerNet/sing-box)：可选外部内核
 - [tweakcn](https://github.com/jnsahaj/tweakcn)：界面主题预设（Apache-2.0）
+- [MyGo](https://github.com/egoist/mygo)：桌面端框架
 - [shadcn/ui](https://ui.shadcn.com)：界面组件
 
 ## 许可证

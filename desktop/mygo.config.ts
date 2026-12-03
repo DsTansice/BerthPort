@@ -1,20 +1,35 @@
-import { defineConfig } from "mygo-cli";
+// MyGo 桌面端配置。不引用 mygo-cli，由 bun 或 node 直接执行，无需安装依赖
+import fs from "node:fs";
+import path from "node:path";
 
-export default defineConfig({
+// 读取项目根目录的 .env（KEY=VALUE），与 Makefile、Vite、后端共用
+function readConfigFile(file: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!fs.existsSync(file)) return out;
+  for (const raw of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const line = raw.trim().replace(/^export\s+/, "");
+    const i = line.indexOf("=");
+    if (!line || line.startsWith("#") || i <= 0) continue;
+    let value = line.slice(i + 1).trim();
+    const quoted = /^(["']).*\1$/.test(value);
+    value = quoted ? value.slice(1, -1) : value.replace(/\s+#.*$/, "");
+    out[line.slice(0, i).trim()] = value;
+  }
+  return out;
+}
+
+const fileConfig = readConfigFile(process.env.BERTHPORT_CONFIG || path.resolve("../.env"));
+// 优先级：环境变量 > .env > 默认值
+const frontendPort = process.env.FRONTEND_PORT || fileConfig.FRONTEND_PORT || "5173";
+
+export default {
   name: "BerthPort",
-  identifier: "com.example.berthport",
+  identifier: "com.berthport.desktop",
   version: "0.1.0",
-  // `mygo dev` runs devCommand and loads devUrl; `mygo build` runs
-  // buildCommand and embeds frontendDist into the app.
-  devUrl: "http://localhost:5173",
-  devCommand: "bun run dev:web",
-  buildCommand: "bun run build:web",
-  frontendDist: "dist",
-  bindings: "src/mygo.ts",
+  // mygo dev：启动前端开发服务器，窗口加载它（/api 由 Vite 转发到桌面端进程内的后端）
+  devUrl: `http://127.0.0.1:${frontendPort}`,
+  devCommand: "pnpm --dir ../frontend exec vite --host 127.0.0.1",
+  // mygo build：先构建前端并嵌入后端，窗口加载后端提供的页面，因此 MyGo 自身不嵌入前端
+  buildCommand: "make -C .. build-frontend",
   out: "build",
-  // Phones: `mygo dev -platform ios` and `-platform android` run the app on a
-  // simulator, an emulator or a device (`mygo devices` lists them, and
-  // `mygo doctor` tells what is missing). What devices and stores need:
-  // ios: { team: "ABCDE12345", infoPlist: { NSCameraUsageDescription: "Scan receipts." } },
-  // android: { keystore: "upload.jks", keyAlias: "upload", permissions: ["CAMERA"] },
-});
+};
